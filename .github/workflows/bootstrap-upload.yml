@@ -1,0 +1,28 @@
+name: Bootstrap upload (one-time)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and unpack Verterra v1.0.0
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/verterra.zip "https://muse.ai/files/1491641867358004/2140469260193618/pv8tf81zem8p98ifkci0rpe2/verterra-v1.0.0.zip"
+          rm -rf /tmp/verterra-src && mkdir -p /tmp/verterra-src
+          unzip -o -q /tmp/verterra.zip -d /tmp/verterra-src
+          cp -a /tmp/verterra-src/verterra-grow-1.0.0/. "$GITHUB_WORKSPACE"/
+          rm -f "$GITHUB_WORKSPACE/.github/workflows/bootstrap-upload.yml"
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "Etienne0101-lab"
+          git config user.email "ecosparkinnovationsllc@gmail.com"
+          git add -A
+          git status --short
+          if git diff --cached --quiet; then echo "Nothing to commit"; exit 0; fi
+          git commit -m "Verterra Automated Gardening Platform v1.0.0 — transformative iteration of Cropster: one core stack across Home/Farm/Plant, closed-loop resources, digital twin, FastAPI backend, static dashboard, ESP32 firmware, BOMs and docs"
+          git push
