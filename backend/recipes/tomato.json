@@ -1,0 +1,39 @@
+{
+  "crop": "Tomato",
+  "latin": "Solanum lycopersicum",
+  "type": "fruiting",
+  "dli_mol_m2_day": 22,
+  "photoperiod_h": 16,
+  "temp_day_c": 24,
+  "temp_night_c": 19,
+  "rh_pct": 65,
+  "vpd_kpa_target": 1.0,
+  "ec_ds_m": 2.4,
+  "ph": 5.8,
+  "days_to_harvest": 75,
+  "fresh_weight_g_per_plant": 2500,
+  "stage_days": {
+    "germination": [
+      0,
+      7
+    ],
+    "seedling": [
+      8,
+      21
+    ],
+    "vegetative": [
+      22,
+      40
+    ],
+    "flowering": [
+      41,
+      60
+    ],
+    "harvest_ready": [
+      61,
+      75
+    ]
+  },
+  "notes": "High-light fruiting crop; EC rises after fruit set; needs pollination assist indoors.",
+  "slug": "tomato"
+}

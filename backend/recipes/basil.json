@@ -1,0 +1,35 @@
+{
+  "crop": "Basil",
+  "latin": "Ocimum basilicum",
+  "type": "herb",
+  "dli_mol_m2_day": 16,
+  "photoperiod_h": 16,
+  "temp_day_c": 25,
+  "temp_night_c": 21,
+  "rh_pct": 65,
+  "vpd_kpa_target": 1.0,
+  "ec_ds_m": 1.8,
+  "ph": 6.0,
+  "days_to_harvest": 28,
+  "fresh_weight_g_per_plant": 60,
+  "stage_days": {
+    "germination": [
+      0,
+      6
+    ],
+    "seedling": [
+      7,
+      14
+    ],
+    "vegetative": [
+      15,
+      24
+    ],
+    "harvest_ready": [
+      25,
+      28
+    ]
+  },
+  "notes": "Warm-loving herb; avoid night temps below 18 C.",
+  "slug": "basil"
+}

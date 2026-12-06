@@ -1,0 +1,35 @@
+{
+  "crop": "Mint",
+  "latin": "Mentha spicata",
+  "type": "herb",
+  "dli_mol_m2_day": 14,
+  "photoperiod_h": 16,
+  "temp_day_c": 22,
+  "temp_night_c": 18,
+  "rh_pct": 65,
+  "vpd_kpa_target": 0.9,
+  "ec_ds_m": 1.6,
+  "ph": 6.2,
+  "days_to_harvest": 35,
+  "fresh_weight_g_per_plant": 90,
+  "stage_days": {
+    "germination": [
+      0,
+      7
+    ],
+    "seedling": [
+      8,
+      14
+    ],
+    "vegetative": [
+      15,
+      31
+    ],
+    "harvest_ready": [
+      32,
+      35
+    ]
+  },
+  "notes": "Vigorous spreader; isolate in its own channel/tower.",
+  "slug": "mint"
+}

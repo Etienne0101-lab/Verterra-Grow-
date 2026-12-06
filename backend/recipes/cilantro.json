@@ -1,0 +1,35 @@
+{
+  "crop": "Cilantro",
+  "latin": "Coriandrum sativum",
+  "type": "herb",
+  "dli_mol_m2_day": 13,
+  "photoperiod_h": 14,
+  "temp_day_c": 21,
+  "temp_night_c": 17,
+  "rh_pct": 65,
+  "vpd_kpa_target": 0.9,
+  "ec_ds_m": 1.4,
+  "ph": 6.0,
+  "days_to_harvest": 28,
+  "fresh_weight_g_per_plant": 45,
+  "stage_days": {
+    "germination": [
+      0,
+      7
+    ],
+    "seedling": [
+      8,
+      13
+    ],
+    "vegetative": [
+      14,
+      24
+    ],
+    "harvest_ready": [
+      25,
+      28
+    ]
+  },
+  "notes": "Bolts in heat; succession-sow every 2 weeks.",
+  "slug": "cilantro"
+}

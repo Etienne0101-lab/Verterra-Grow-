@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verterra — Automated Gardening Platform</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>Verterra</h1>
+  <p class="tagline">Automated Gardening Platform · v1.0.0 · <span class="sim-badge">SIMULATED TELEMETRY</span></p>
+  <nav class="variants" aria-label="Variant selector">
+    <button data-variant="home" class="active">Verterra Home</button>
+    <button data-variant="farm">Verterra Farm</button>
+    <button data-variant="plant">Verterra Plant</button>
+  </nav>
+</header>
+<main>
+  <section id="variant-info" aria-live="polite"></section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Live telemetry <span class="sim-badge">SIM</span></h2>
+      <div id="telemetry" class="telemetry"></div>
+      <canvas id="chart" width="640" height="220" aria-label="Temperature and humidity chart"></canvas>
+      <p class="hint">Simulated sensor stream from the digital twin. Connect a gateway for live hardware data.</p>
+    </div>
+    <div class="card">
+      <h2>Zone control</h2>
+      <div class="controls">
+        <label>Lights <button id="btn-lights" type="button">Turn on</button></label>
+        <label>Fan <input id="fan" type="range" min="0" max="100" value="30"> <span id="fan-val">30%</span></label>
+        <label>Target temp <input id="setpoint" type="number" min="10" max="30" step="0.5" value="22"> °C</label>
+      </div>
+      <h3>Alerts</h3>
+      <ul id="alerts" class="alerts"><li class="ok">All clear — no interlocks active.</li></ul>
+      <h3>Task queue</h3>
+      <form id="task-form">
+        <select id="task-kind">
+          <option value="seeding">Seeding</option>
+          <option value="transplant">Transplant</option>
+          <option value="scout">Scout (vision pass)</option>
+          <option value="harvest">Harvest</option>
+          <option value="maintenance">Maintenance</option>
+        </select>
+        <input id="task-detail" type="text" placeholder="Detail (e.g. Zone A, row 3)" maxlength="80">
+        <button type="submit">Queue task</button>
+      </form>
+      <ul id="tasks" class="tasks"></ul>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Crop recipe library</h2>
+    <input id="recipe-search" type="search" placeholder="Filter recipes…" aria-label="Filter recipes">
+    <div id="recipes" class="recipes"></div>
+  </section>
+
+  <section class="card">
+    <h2>Batch traceability</h2>
+    <form id="batch-form">
+      <select id="batch-crop"></select>
+      <button type="submit">Start batch</button>
+    </form>
+    <table id="batches">
+      <thead><tr><th>Batch ID</th><th>Crop</th><th>Day</th><th>Stage</th><th>Forecast (g/plant)</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="hint">Batch IDs are QR-ready. Full audit trail is kept by the backend (<code>/api/v1/audit</code>).</p>
+  </section>
+</main>
+<footer>
+  <p>Verterra v1.0.0 — deployment-ready minus final hardware testing. All performance figures are design targets until validated by same-day ABBA hardware tests. <a href="https://github.com/Etienne0101-lab/Verterra-Grow-">GitHub</a></p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

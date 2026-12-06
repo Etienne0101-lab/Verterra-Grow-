@@ -1,0 +1,17 @@
+part,spec,qty,unit_cost_target_usd,line_total_target_usd
+"20-ft insulated container, refurbished, food-grade lining",6.06 x 2.44 m,1,4500,4500
+"NFT rack system, 4-tier, 10 racks",galvanised steel + PVC channels,10,380,3800
+"Aeroponic tower set, 2 m, 24-site",misting manifold included,8,210,1680
+"LED bar array, full-spectrum, 150 W per rack tier","dimmable, IP65",40,95,3800
+Central nutrient plant: 500 L tank + mixing + filtration,"HDPE, UV steriliser",1,1800,1800
+Dosing skid: peristaltic pumps + EC/pH control,industrial duty,1,950,950
+ESP32 gateway nodes (1 per zone),Wi-Fi + MQTT,4,25,100
+SHT31 sensors (2 per zone),I2C,8,9,72
+EC/pH probe sets (1 per zone),industrial probes,4,120,480
+"CO2 sensor, NDIR, 0-5000 ppm",per zone,4,85,340
+HVAC: mini-split 3.5 kW + dehumidifier,per container,1,2200,2200
+Robotic scout rail + camera module,vision-health scoring stub,1,1400,1400
+Water recapture: condensate drain + filter + UV,loop,1,650,650
+Compost loop: organic-waste bin + bokashi starter,batch,1,180,180
+"Electrical: distribution board, RCD, fused spurs",per container,1,900,900
+"TOTAL (design target, not a quote)",,,,22852

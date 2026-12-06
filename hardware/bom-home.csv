@@ -1,0 +1,17 @@
+part,spec,qty,unit_cost_target_usd,line_total_target_usd
+"Grow tower frame, stackable 4-tier, powder-coated steel","1.2 m tower, 4 levels",1,120,120
+"NFT channel set, food-grade PVC, 4x 1 m",110 mm channel,4,18,72
+"LED grow bar, full-spectrum, dimmable 0-10 V","60 W, 400-700 nm",4,45,180
+"Submersible pump, 12 V DC, 800 L/h","brushless, food-safe",1,28,28
+"Nutrient tank, 50 L, food-grade HDPE, lidded",with level sensor port,1,35,35
+ESP32 DevKitC controller node,Wi-Fi + MQTT,1,12,12
+SHT31 temperature/humidity sensor,"I2C, +-0.3 C",1,9,9
+EC probe + isolated interface board,0-5 dS/m range,1,38,38
+pH probe + isolated interface board,"0-14, gel-filled",1,42,42
+"Peristaltic dosing pump, 12 V",stock A / stock B / pH,3,16,48
+"Relay module, 4-channel, opto-isolated","10 A, 250 V AC",1,11,11
+Inline fan 100 mm + carbon filter,"whisper-quiet, <30 dBA target",1,48,48
+"Tubing/fittings kit, food-grade silicone + PVC",assorted,1,25,25
+Net pots 50 mm + clay pebbles,pack,96,0.35,33.6
+"Power supply 12 V 10 A, enclosed",with fuse,1,24,24
+"TOTAL (design target, not a quote)",,,,725.6

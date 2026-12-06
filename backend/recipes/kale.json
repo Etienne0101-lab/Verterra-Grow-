@@ -1,0 +1,35 @@
+{
+  "crop": "Kale",
+  "latin": "Brassica oleracea var. sabellica",
+  "type": "leafy",
+  "dli_mol_m2_day": 15,
+  "photoperiod_h": 16,
+  "temp_day_c": 21,
+  "temp_night_c": 17,
+  "rh_pct": 65,
+  "vpd_kpa_target": 0.9,
+  "ec_ds_m": 1.8,
+  "ph": 6.0,
+  "days_to_harvest": 40,
+  "fresh_weight_g_per_plant": 220,
+  "stage_days": {
+    "germination": [
+      0,
+      5
+    ],
+    "seedling": [
+      6,
+      14
+    ],
+    "vegetative": [
+      15,
+      36
+    ],
+    "harvest_ready": [
+      37,
+      40
+    ]
+  },
+  "notes": "Cold-tolerant brassica; harvest outer leaves for cut-and-come-again.",
+  "slug": "kale"
+}

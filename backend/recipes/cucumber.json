@@ -1,0 +1,39 @@
+{
+  "crop": "Cucumber",
+  "latin": "Cucumis sativus",
+  "type": "fruiting",
+  "dli_mol_m2_day": 20,
+  "photoperiod_h": 16,
+  "temp_day_c": 25,
+  "temp_night_c": 20,
+  "rh_pct": 70,
+  "vpd_kpa_target": 0.9,
+  "ec_ds_m": 2.0,
+  "ph": 5.8,
+  "days_to_harvest": 55,
+  "fresh_weight_g_per_plant": 1800,
+  "stage_days": {
+    "germination": [
+      0,
+      4
+    ],
+    "seedling": [
+      5,
+      14
+    ],
+    "vegetative": [
+      15,
+      28
+    ],
+    "flowering": [
+      29,
+      40
+    ],
+    "harvest_ready": [
+      41,
+      55
+    ]
+  },
+  "notes": "High water use; keep RH 65-75% and trellis early.",
+  "slug": "cucumber"
+}

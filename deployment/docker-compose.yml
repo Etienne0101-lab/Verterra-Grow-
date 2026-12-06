@@ -1,0 +1,31 @@
+# Verterra deployment — backend + MQTT broker + static web dashboard.
+# Usage: cp .env.example .env && docker compose up -d
+services:
+  backend:
+    build: ../backend
+    container_name: verterra-backend
+    environment:
+      - VERTERRA_VARIANT=${VERTERRA_VARIANT:-home}
+      - VERTERRA_MODE=${VERTERRA_MODE:-simulation}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    restart: unless-stopped
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: verterra-mqtt
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mqtt-data:/mosquitto/data
+    restart: unless-stopped
+  web:
+    image: nginx:alpine
+    container_name: verterra-web
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    volumes:
+      - ../web:/usr/share/nginx/html:ro
+    restart: unless-stopped
+volumes:
+  mqtt-data:

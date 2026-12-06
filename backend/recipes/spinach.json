@@ -1,0 +1,35 @@
+{
+  "crop": "Spinach",
+  "latin": "Spinacia oleracea",
+  "type": "leafy",
+  "dli_mol_m2_day": 13,
+  "photoperiod_h": 14,
+  "temp_day_c": 20,
+  "temp_night_c": 16,
+  "rh_pct": 65,
+  "vpd_kpa_target": 0.9,
+  "ec_ds_m": 1.6,
+  "ph": 6.2,
+  "days_to_harvest": 30,
+  "fresh_weight_g_per_plant": 120,
+  "stage_days": {
+    "germination": [
+      0,
+      6
+    ],
+    "seedling": [
+      7,
+      12
+    ],
+    "vegetative": [
+      13,
+      26
+    ],
+    "harvest_ready": [
+      27,
+      30
+    ]
+  },
+  "notes": "Bolts above ~24 C; keep days short-ish and cool.",
+  "slug": "spinach"
+}

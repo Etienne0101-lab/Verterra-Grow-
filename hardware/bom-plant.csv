@@ -1,0 +1,15 @@
+part,spec,qty,unit_cost_target_usd,line_total_target_usd
+"Industrial hall fit-out, insulated panels, 1000 m2",per zone allocation,1,85000,85000
+"Multi-tier NFT/aeroponic grow cells, 40 cells","standardised cell, see grow-cell spec",40,3200,128000
+"Central nutrient plant, 5000 L, automated","mixing, filtration, UV, CIP",1,28000,28000
+"LED array, 300 W per cell tier, DALI dimming",IP65,320,140,44800
+"HVAC + heat recovery, 150 kW",with CO2 enrichment from captured air,1,65000,65000
+"ESP32 gateway nodes, 1 per cell + spares",MQTT mesh,48,25,1200
+"Sensor suite per cell: SHT31 x2, EC, pH, CO2, level",industrial grade,40,260,10400
+Robotic fleet: 4 scout bots + 2 harvest-assist arms,work-queue driven,6,9500,57000
+Water recapture plant: condensate + RO polish,closed loop,1,22000,22000
+"Compost + digestate loop, industrial",batch,1,9000,9000
+Traceability: batch QR printers + scanners,HACCP checkpoints,1,3200,3200
+ERP integration gateway (API),software + hardware,1,6000,6000
+"Electrical: 400 V distribution, UPS for controls",per hall,1,18000,18000
+"TOTAL (design target, not a quote)",,,,477600

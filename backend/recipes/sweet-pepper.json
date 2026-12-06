@@ -1,0 +1,39 @@
+{
+  "crop": "Sweet Pepper",
+  "latin": "Capsicum annuum",
+  "type": "fruiting",
+  "dli_mol_m2_day": 20,
+  "photoperiod_h": 16,
+  "temp_day_c": 24,
+  "temp_night_c": 19,
+  "rh_pct": 65,
+  "vpd_kpa_target": 1.0,
+  "ec_ds_m": 2.2,
+  "ph": 6.0,
+  "days_to_harvest": 80,
+  "fresh_weight_g_per_plant": 1200,
+  "stage_days": {
+    "germination": [
+      0,
+      10
+    ],
+    "seedling": [
+      11,
+      24
+    ],
+    "vegetative": [
+      25,
+      45
+    ],
+    "flowering": [
+      46,
+      62
+    ],
+    "harvest_ready": [
+      63,
+      80
+    ]
+  },
+  "notes": "Slow germination; warm root zone helps; two-stem training.",
+  "slug": "sweet-pepper"
+}
