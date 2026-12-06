@@ -3,7 +3,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  workflows: write
 jobs:
   upload:
     runs-on: ubuntu-latest
@@ -17,6 +16,8 @@ jobs:
           unzip -o -q /tmp/verterra.zip -d /tmp/verterra-src
           cp -a /tmp/verterra-src/verterra-grow-1.0.0/. "$GITHUB_WORKSPACE"/
           rm -f "$GITHUB_WORKSPACE/.github/workflows/bootstrap-upload.yml"
+          # GITHUB_TOKEN cannot push workflow files; ci.yml and pages.yml are added via the web UI afterwards
+          rm -f "$GITHUB_WORKSPACE/.github/workflows/ci.yml" "$GITHUB_WORKSPACE/.github/workflows/pages.yml"
       - name: Commit and push
         run: |
           set -euo pipefail
