@@ -33,8 +33,14 @@ pytest -q
 - `verterra/growth.py` — stage machine, yield forecast (model estimate)
 - `verterra/safety.py` — interlocks and safe state
 - `verterra/twin.py` — digital-twin simulator (SIMULATION only)
+- `verterra/store.py` — SQLite persistence (plants, zones, batches, tasks, audit)
+- `verterra/identify.py` — name search + trait-based identification
+- `verterra/optimize.py` — gap analysis, zone compatibility, rotation, yield/water estimate
+- `verterra/plants.py` — Pydantic Plant model (import validation)
+- `verterra/plants_catalog.json` — 151-species seed catalog (regenerate: `../scripts/generate_catalog.py`)
+- `seed_db.py` — init + seed the DB (idempotent)
 - `recipes/` — 12 crop recipes (JSON, same schema as docs/CROP_LIBRARY.md)
-- `tests/` — pytest suite
+- `tests/` — pytest suite (71 tests)
 
 Environment: `VERTERRA_VARIANT` (home|farm|plant), `VERTERRA_MODE`
 (simulation|hardware). Default mode is simulation; hardware mode requires

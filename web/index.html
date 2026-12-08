@@ -9,7 +9,7 @@
 <body>
 <header>
   <h1>Verterra</h1>
-  <p class="tagline">Automated Gardening Platform · v1.0.0 · <span class="sim-badge">SIMULATED TELEMETRY</span></p>
+  <p class="tagline">Automated Gardening Platform · v1.1.0 · <span class="sim-badge">SIMULATED TELEMETRY</span></p>
   <nav class="variants" aria-label="Variant selector">
     <button data-variant="home" class="active">Verterra Home</button>
     <button data-variant="farm">Verterra Farm</button>
@@ -58,6 +58,87 @@
   </section>
 
   <section class="card">
+    <h2>Plant database <span class="sim-badge">151 SPECIES</span></h2>
+    <p class="hint">Searchable offline catalog (<code>plants.json</code>). Ranges are typical
+    published horticultural values with a confidence label — design targets, not measured results.
+    Image identification is not offered; use the trait wizard below.</p>
+    <div class="controls">
+      <input id="plant-search" type="search" placeholder="Search name, family, category…" aria-label="Search plants">
+      <select id="plant-category" aria-label="Filter by category">
+        <option value="">All categories</option>
+      </select>
+      <select id="plant-system" aria-label="Filter by growing system">
+        <option value="">Any system</option>
+        <option value="nft">NFT</option><option value="dwc">DWC</option>
+        <option value="aeroponic">Aeroponic</option><option value="substrate">Substrate</option>
+        <option value="soil-field">Soil / field</option>
+      </select>
+      <span id="plant-count"></span>
+    </div>
+    <div id="plant-detail"></div>
+    <table id="plants-table">
+      <thead><tr><th>Common name</th><th>Scientific name</th><th>Category</th><th>Systems</th><th>DLI</th><th>Days</th><th>Conf.</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Identification wizard</h2>
+      <p class="hint">Pick the traits you observed. Ranked suggestions with matched /
+      mismatched traits — a suggestion, not a determination. Confirm against a reference.</p>
+      <form id="id-form" class="controls">
+        <label>Leaf shape <select id="id-leaf-shape">
+          <option value="">—</option><option>round</option><option>oval</option><option>lobed</option>
+          <option>pinnate</option><option>trifoliate</option><option>linear</option><option>lanceolate</option><option>compound</option>
+        </select></label>
+        <label>Leaf arrangement <select id="id-leaf-arr">
+          <option value="">—</option><option>rosette</option><option>opposite</option><option>alternate</option><option>basal</option>
+        </select></label>
+        <label>Growth habit <select id="id-habit">
+          <option value="">—</option><option>rosette</option><option>bushy</option><option>upright</option>
+          <option>climbing</option><option>trailing vine</option><option>shrub</option>
+        </select></label>
+        <label>Flower colour <select id="id-flower">
+          <option value="">—</option><option>white</option><option>yellow</option><option>purple</option><option>pink</option><option>red</option><option>orange</option>
+        </select></label>
+        <label>Edible part <select id="id-edible">
+          <option value="">—</option><option>leaf</option><option>fruit</option><option>root</option><option>bulb</option><option>pod</option><option>seed</option>
+        </select></label>
+        <label>Height (cm) <input id="id-height" type="number" min="1" max="1000" placeholder="e.g. 150"></label>
+        <label>Season <select id="id-season">
+          <option value="">—</option><option>spring</option><option>summer</option><option>autumn</option><option>winter</option>
+        </select></label>
+        <button type="submit">Identify</button>
+      </form>
+      <div id="id-results"></div>
+    </div>
+    <div class="card">
+      <h2>Optimizer</h2>
+      <p class="hint">Enter measured zone readings for a crop to get ranked gap
+      recommendations, or compare crops for one zone. Estimates are labelled as such.</p>
+      <form id="opt-form" class="controls">
+        <label>Crop <select id="opt-crop"></select></label>
+        <label>Day temp °C <input id="opt-temp" type="number" step="0.5" value="24"></label>
+        <label>Night temp °C <input id="opt-night" type="number" step="0.5" value="19"></label>
+        <label>RH % <input id="opt-rh" type="number" step="1" value="65"></label>
+        <label>EC dS/m <input id="opt-ec" type="number" step="0.1" value="2.0"></label>
+        <label>pH <input id="opt-ph" type="number" step="0.1" value="6.0"></label>
+        <label>DLI mol/m²/d <input id="opt-dli" type="number" step="0.5" value="16"></label>
+        <label>Photoperiod h <input id="opt-photo" type="number" step="0.5" value="16"></label>
+        <button type="submit">Analyse gaps</button>
+      </form>
+      <div id="opt-results"></div>
+      <h3>Zone compatibility</h3>
+      <form id="zone-form" class="controls">
+        <label>Crops (comma-separated slugs) <input id="zone-crops" type="text" value="butterhead-lettuce, spinach, arugula" size="40"></label>
+        <button type="submit">Check compatibility</button>
+      </form>
+      <div id="zone-results"></div>
+    </div>
+  </section>
+
+  <section class="card">
     <h2>Batch traceability</h2>
     <form id="batch-form">
       <select id="batch-crop"></select>
@@ -71,7 +152,9 @@
   </section>
 </main>
 <footer>
-  <p>Verterra v1.0.0 — deployment-ready minus final hardware testing. All performance figures are design targets until validated by same-day ABBA hardware tests. <a href="https://github.com/Etienne0101-lab/Verterra-Grow-">GitHub</a></p>
+  <p>Verterra v1.1.0 — deployment-ready minus final hardware testing. Plant catalog: 151 species,
+  ranges are typical published values with confidence labels. All performance figures are design targets
+  until validated by same-day ABBA hardware tests. <a href="https://github.com/Etienne0101-lab/Verterra-Grow-">GitHub</a></p>
 </footer>
 <script src="app.js"></script>
 </body>

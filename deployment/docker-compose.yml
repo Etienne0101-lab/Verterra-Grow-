@@ -7,6 +7,8 @@ services:
     environment:
       - VERTERRA_VARIANT=${VERTERRA_VARIANT:-home}
       - VERTERRA_MODE=${VERTERRA_MODE:-simulation}
+    volumes:
+      - data:/app/data
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     restart: unless-stopped
@@ -28,4 +30,5 @@ services:
       - ../web:/usr/share/nginx/html:ro
     restart: unless-stopped
 volumes:
+  data:
   mqtt-data:

@@ -1,7 +1,7 @@
 # Verterra — Automated Gardening Platform
 
 **A foundationally transformative iteration of the Cropster concept.**
-Version 1.0.0 · Deployment-ready minus final hardware testing.
+Version 1.1.0 · Deployment-ready minus final hardware testing.
 
 Cropster described autonomous AI-powered vertical farming — environmental
 control, precision agriculture, big yield and resource claims — but shipped
@@ -28,6 +28,14 @@ that, and changes the game in six ways:
    drive a defined safe state.
 6. **Food-safety traceability.** Batch IDs (QR-ready), HACCP-style
    checkpoints and a full audit log.
+7. **Plant database (v1.1.0).** SQLite-backed catalog of 151 species with
+   system suitability and agronomic ranges, fuzzy + trait-based
+   identification (no image model — explicitly out of scope), and a
+   transparent optimiser: per-crop gap analysis, zone compatibility
+   scoring, rotation suggestions, yield/water estimates. Any further
+   species can be added by JSON/CSV import with no code change — the
+   database, import path and schema are the "all known plants" answer.
+   See `docs/PLANT_DATABASE.md`.
 
 ## Honest status
 
@@ -58,7 +66,12 @@ uvicorn app:app --port 8000        # GET /health
 python simulator.py --recipe butterhead-lettuce
 
 # Tests
-python -m pytest -q                 # 34 tests
+python -m pytest -q                 # 71 tests
+
+# Plant database (v1.1.0) — SQLite at data/verterra.db, seeded on first run
+python seed_db.py                    # init + seed 151 species (idempotent)
+python ../scripts/import_plants.py new-plants.json   # add species (JSON/CSV)
+python ../scripts/export_catalog.py  # regenerate web/plants.json
 
 # Dashboard (static, no build step)
 python -m http.server -d web        # or open web/index.html

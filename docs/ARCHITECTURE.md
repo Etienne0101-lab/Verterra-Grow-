@@ -45,11 +45,18 @@ The gateway + backend run on the local network with no cloud dependency.
 Cloud sync (remote dashboard, fleet analytics) is optional and additive —
 losing the internet never stops a grow. See DEPLOYMENT.md.
 
-## Persistence (v1.0.0 status)
+## Persistence (v1.1.0 status)
 
-State is in-memory in v1.0.0. The documented next step is a SQLite store
-for single-host deployments (Home/Farm) and Postgres for Plant, behind the
-same API. The API contract does not change when persistence lands.
+SQLite (`backend/verterra/store.py`, stdlib only) is the persistence
+layer for single-host deployments (Home/Farm); Postgres for Plant
+remains a future step behind the same API. The DB file is
+`data/verterra.db` (created and seeded on first run, gitignored, never
+committed); override with `VERTERRA_DB`. Zones, batches, tasks and audit
+entries are written on every create/advance and restored at startup; if
+the DB cannot be opened the app logs the failure and falls back to the
+v1.0.0 in-memory behaviour. The plant catalog (151 species) lives in
+the DB, seeded from `backend/verterra/plants_catalog.json`. See
+`docs/PLANT_DATABASE.md` for the schema.
 
 ## Module map
 
@@ -60,6 +67,10 @@ same API. The API contract does not change when persistence lands.
 | `lighting.py` | DLI scheduler | No |
 | `growth.py` | Stage machine, yield forecast | No — model estimate |
 | `safety.py` | Interlocks, safe state | No — decision only |
+| `store.py` | SQLite persistence (plants, zones, batches, tasks, audit) | No — stdlib sqlite3 |
+| `identify.py` | Name search + trait-based identification | No — text/trait only, no image model |
+| `optimize.py` | Gap analysis, zone compatibility, rotation, yield/water estimate | No — transparent math |
+| `plants.py` | Pydantic Plant model (import validation) | No |
 | `twin.py` | Digital-twin simulator | Simulation only |
 | `firmware/` | Sensor reads, relay control | Yes |
 | `web/` | Dashboard | Reads API / simulates |

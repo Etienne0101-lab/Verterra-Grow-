@@ -2,15 +2,17 @@
 
 Single service for all three variants (Home / Farm / Plant): the variant is
 configuration (number of zones, feature flags), not a different codebase.
-Endpoints are in-memory for v1.0.0; persistence (SQLite/Postgres) is a
-documented next step in docs/ARCHITECTURE.md. Telemetry served here is from
-the digital twin unless a real gateway is attached — see /health `mode`.
+v1.1.0 adds SQLite persistence (backend/verterra/store.py) and the plant
+database (plants / identify / optimise endpoints). Telemetry served here is
+from the digital twin unless a real gateway is attached — see /health `mode`.
+If the SQLite store cannot be opened, the app logs the failure and falls
+back to the v1.0.0 in-memory behaviour (catalog served from the seed file).
 """
-import json, os, uuid
+import json, logging, os, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -21,6 +23,12 @@ from verterra.nutrients import ec_dose_ml, ph_dose_ml, water_balance
 from verterra.growth import stage_for_day, forecast_yield_g_per_plant, Batch
 from verterra.safety import check_interlocks, requires_safe_state, SAFE_STATE, Limits
 from verterra.twin import DigitalTwin, TwinConfig
+from verterra.store import open_store, load_catalog, default_db_path
+from verterra.identify import search_plants, identify_by_traits
+from verterra.optimize import gap_analysis, zone_compatibility, rotation_suggestions, estimate_yield_water
+from verterra.plants import Plant as PlantModel
+
+log = logging.getLogger("verterra.app")
 
 RECIPES_DIR = Path(__file__).parent / "recipes"
 VARIANT = os.environ.get("VERTERRA_VARIANT", "home").lower()
@@ -44,8 +52,116 @@ TASKS: list[dict] = []
 ALERTS: list[dict] = []
 AUDIT: list[dict] = []
 
+# ---------- v1.1.0 SQLite store + plant catalog ----------
+STORE = open_store()  # None on failure -> in-memory fallback (logged in store.py)
+_FALLBACK_CATALOG = load_catalog() if STORE is None else None
+DB_PATH = str(STORE.path) if STORE else str(default_db_path())
+
+
+def all_plants() -> list[dict]:
+    """Full catalog: from the DB when available, else the seed file."""
+    if STORE is not None:
+        return STORE.list_plants(limit=10000)
+    return list(_FALLBACK_CATALOG or [])
+
+
+def get_plant(slug: str) -> dict | None:
+    if STORE is not None:
+        return STORE.get_plant(slug)
+    for p in (_FALLBACK_CATALOG or []):
+        if p["slug"] == slug:
+            return p
+    return None
+
+
+def _mid(rng) -> float:
+    return round((rng[0] + rng[1]) / 2, 2)
+
+
+def recipe_from_plant(p: dict) -> dict:
+    """v1.0.0 recipe shape reconstructed from a DB plant row: range
+    midpoints reproduce the original recipe single values exactly, and
+    stage_days still come from the recipe JSON (the stage machine's source)."""
+    r = RECIPES.get(p["slug"], {})
+    return {
+        "crop": p["common_name"], "latin": p["scientific_name"],
+        "type": p["category"], "dli_mol_m2_day": _mid(p["dli_mol_m2_day"]),
+        "photoperiod_h": _mid(p["photoperiod_h"]),
+        "temp_day_c": _mid(p["temp_day_c"]), "temp_night_c": _mid(p["temp_night_c"]),
+        "rh_pct": _mid(p["rh_pct"]), "vpd_kpa_target": p["vpd_kpa_target"],
+        "ec_ds_m": _mid(p["ec_ds_m"]), "ph": _mid(p["ph"]),
+        "days_to_harvest": int(_mid(p["days_to_harvest"])),
+        "fresh_weight_g_per_plant": _mid(p["expected_yield_g_per_plant"])
+        if p.get("expected_yield_g_per_plant") else None,
+        "stage_days": r.get("stage_days", {}),
+        "notes": p.get("notes", ""), "slug": p["slug"],
+    }
+
+
+def _restore_from_store() -> None:
+    """Reload zones / batches / tasks / audit saved by a previous run."""
+    if STORE is None:
+        return
+    try:
+        for row in STORE.load_zones():
+            twin = DigitalTwin(row["zone_id"], TwinConfig(
+                setpoint_temp_c=row["setpoint_temp_c"], target_ec=row["target_ec"]))
+            try:
+                saved = json.loads(row["state_json"])
+                for k, v in saved.items():
+                    if hasattr(twin.state, k):
+                        setattr(twin.state, k, v)
+            except (json.JSONDecodeError, TypeError):
+                pass
+            ZONES[row["zone_id"]] = twin
+        for row in STORE.load_batches():
+            BATCHES[row["batch_id"]] = Batch(
+                batch_id=row["batch_id"], crop=row["crop"], zone_id=row["zone_id"],
+                day=row["day"], stage=row["stage"],
+                events=json.loads(row["events_json"] or "[]"))
+        for row in STORE.load_tasks():
+            TASKS.append({"id": row["id"], "kind": row["kind"], "zone_id": row["zone_id"],
+                          "detail": row["detail"], "status": row["status"],
+                          "created": row["created_ts"]})
+        for row in reversed(STORE.load_audit()):
+            AUDIT.append({"ts": row["ts"], "action": row["action"], "detail": row["detail"]})
+    except Exception:  # noqa: BLE001 — restore failure must not stop boot
+        log.exception("failed to restore state from SQLite store; starting empty")
+
+
+_restore_from_store()
+
+
 def audit(action: str, detail: str) -> None:
-    AUDIT.append({"ts": datetime.now(timezone.utc).isoformat(), "action": action, "detail": detail})
+    entry = {"ts": datetime.now(timezone.utc).isoformat(), "action": action, "detail": detail}
+    AUDIT.append(entry)
+    if STORE is not None:
+        try:
+            STORE.log_audit(entry["ts"], action, detail)
+        except Exception:  # noqa: BLE001 — audit must never break the request
+            log.exception("audit write to SQLite failed")
+
+
+def _persist_zone(twin: DigitalTwin) -> None:
+    if STORE is None:
+        return
+    try:
+        STORE.save_zone(twin.state.zone_id, twin.config.setpoint_temp_c,
+                        twin.config.target_ec, json.dumps(twin.state.__dict__),
+                        datetime.now(timezone.utc).isoformat())
+    except Exception:  # noqa: BLE001
+        log.exception("zone persist failed")
+
+
+def _persist_batch(b: Batch) -> None:
+    if STORE is None:
+        return
+    try:
+        STORE.save_batch(b.batch_id, b.crop, b.zone_id, b.day, b.stage,
+                         json.dumps(b.events),
+                         datetime.now(timezone.utc).isoformat())
+    except Exception:  # noqa: BLE001
+        log.exception("batch persist failed")
 
 def get_zone(zone_id: str) -> DigitalTwin:
     if zone_id not in ZONES:
@@ -82,17 +198,175 @@ class SimStep(BaseModel):
 @app.get("/health")
 def health():
     return {"status": "ok", "version": __version__, "variant": VARIANT,
-            "mode": MODE, "zones": len(ZONES), "batches": len(BATCHES)}
+            "mode": MODE, "zones": len(ZONES), "batches": len(BATCHES),
+            "db": "sqlite" if STORE is not None else "in-memory-fallback",
+            "db_path": DB_PATH, "plants": len(all_plants())}
 
 @app.get("/api/v1/recipes")
 def list_recipes():
-    return {"count": len(RECIPES), "recipes": list(RECIPES.values())}
+    """Recipes served from the DB plant catalog (seeded from the 12 recipe
+    JSONs); falls back to the JSON files if the DB is unavailable."""
+    recipes = [recipe_from_plant(p) for p in all_plants() if p.get("has_recipe")]
+    if not recipes:
+        recipes = list(RECIPES.values())
+    return {"count": len(recipes), "recipes": recipes}
 
 @app.get("/api/v1/recipes/{slug}")
 def get_recipe(slug: str):
-    if slug not in RECIPES:
-        raise HTTPException(404, f"unknown recipe: {slug}")
-    return RECIPES[slug]
+    p = get_plant(slug)
+    if p is not None and p.get("has_recipe"):
+        return recipe_from_plant(p)
+    if slug in RECIPES:
+        return RECIPES[slug]
+    raise HTTPException(404, f"unknown recipe: {slug}")
+
+# ---------- v1.1.0 plant database ----------
+@app.get("/api/v1/plants")
+def list_plants(category: str | None = None, family: str | None = None,
+                system: str | None = None, search: str | None = None,
+                limit: int = Query(100, ge=1, le=500),
+                offset: int = Query(0, ge=0)):
+    if STORE is not None:
+        try:
+            plants = STORE.list_plants(category=category, family=family,
+                                       system=system, search=search,
+                                       limit=limit, offset=offset)
+            total = STORE.plant_count()
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    else:
+        plants = [p for p in all_plants()
+                  if (not category or p["category"] == category)
+                  and (not family or p["family"] == family)
+                  and (not search or search.lower() in
+                       (p["common_name"] + p["scientific_name"] + p["family"]).lower())]
+        if system:
+            plants = [p for p in plants if p["systems"].get(system) in
+                      ("excellent", "good", "fair")]
+        total = len(plants)
+        plants = plants[offset:offset + limit]
+    return {"count": len(plants), "total": total, "limit": limit, "offset": offset,
+            "plants": plants}
+
+@app.get("/api/v1/plants/search")
+def search_plants_endpoint(q: str = Query(..., min_length=1), limit: int = Query(20, ge=1, le=50)):
+    results = search_plants(all_plants(), q, limit=limit)
+    return {"query": q, "count": len(results),
+            "results": [{"plant": r["plant"], "score": r["score"]} for r in results]}
+
+@app.get("/api/v1/plants/{slug}")
+def get_plant_endpoint(slug: str):
+    p = get_plant(slug)
+    if p is None:
+        raise HTTPException(404, f"unknown plant: {slug}")
+    return p
+
+@app.post("/api/v1/plants/import", status_code=201)
+def import_plant(body: dict):
+    """Accept one plant JSON, validate with Pydantic, insert. Duplicates
+    (existing slug) are rejected with 409. Requires the SQLite store."""
+    if STORE is None:
+        raise HTTPException(503, "plant database unavailable (in-memory fallback)")
+    try:
+        plant = PlantModel(**body)
+    except Exception as e:  # noqa: BLE001 — Pydantic ValidationError
+        raise HTTPException(422, f"invalid plant: {e}")
+    if STORE.get_plant(plant.slug) is not None:
+        raise HTTPException(409, f"plant already exists: {plant.slug} "
+                                 "(use scripts/import_plants.py --replace to update)")
+    STORE.upsert_plant(plant.to_doc())
+    audit("plant.import", plant.slug)
+    return {"inserted": plant.slug, "total": STORE.plant_count()}
+
+@app.get("/api/v1/db/stats")
+def db_stats():
+    counts = STORE.counts() if STORE is not None else {
+        "plants": len(all_plants()), "zones": len(ZONES), "batches": len(BATCHES),
+        "tasks": len(TASKS), "audit_log": len(AUDIT), "readings": 0}
+    return {"db": "sqlite" if STORE is not None else "in-memory-fallback",
+            "db_path": DB_PATH, "catalog_version": __version__,
+            "counts": counts}
+
+# ---------- v1.1.0 identification & optimisation ----------
+class IdentifyRequest(BaseModel):
+    leaf_shape: str | None = None
+    leaf_arrangement: str | None = None
+    growth_habit: str | None = None
+    flower_colour: str | None = None
+    edible_part: str | None = None
+    plant_height_cm: float | None = None
+    season: str | None = None
+
+@app.post("/api/v1/identify")
+def identify(body: IdentifyRequest):
+    """Trait-based identification. Returns ranked candidates with scores
+    and matched/mismatched traits. No image identification is offered."""
+    traits = {k: v for k, v in body.model_dump().items() if v is not None}
+    results = identify_by_traits(all_plants(), traits)
+    return {"traits_supplied": traits, "count": len(results),
+            "candidates": [{"plant": r["plant"], "score": r["score"],
+                            "matched_traits": r["matched_traits"],
+                            "mismatched_traits": r["mismatched_traits"]}
+                           for r in results],
+            "note": "Trait-based suggestion only — confirm with a reference "
+                    "before acting on an ID. Image identification is out of scope."}
+
+class CropOptimizeRequest(BaseModel):
+    crop: str
+    temp_day_c: float | None = None
+    temp_night_c: float | None = None
+    rh_pct: float | None = None
+    ec_ds_m: float | None = None
+    ph: float | None = None
+    dli_mol_m2_day: float | None = None
+    photoperiod_h: float | None = None
+
+@app.post("/api/v1/optimize/crop")
+def optimize_crop(body: CropOptimizeRequest):
+    p = get_plant(body.crop)
+    if p is None:
+        raise HTTPException(404, f"unknown crop: {body.crop}")
+    return gap_analysis(p, body.model_dump(exclude={"crop"}))
+
+class ZoneOptimizeRequest(BaseModel):
+    crops: list[str] = Field(min_length=2)
+    previous_family: str | None = None
+
+@app.post("/api/v1/optimize/zone")
+def optimize_zone(body: ZoneOptimizeRequest):
+    plants, missing = [], []
+    for slug in body.crops:
+        p = get_plant(slug)
+        if p is None:
+            missing.append(slug)
+        else:
+            plants.append(p)
+    if missing:
+        raise HTTPException(404, f"unknown crops: {missing}")
+    compat = zone_compatibility(plants)
+    compat["rotation"] = rotation_suggestions(all_plants(), body.previous_family, limit=5)
+    return compat
+
+class RotationRequest(BaseModel):
+    previous_family: str | None = None
+    limit: int = 10
+
+@app.post("/api/v1/optimize/rotation")
+def optimize_rotation(body: RotationRequest):
+    return rotation_suggestions(all_plants(), body.previous_family, limit=body.limit)
+
+class EstimateRequest(BaseModel):
+    crop: str
+    dli_mol_m2_day: float
+    mean_temp_c: float
+    plants: int = Field(default=1, ge=1)
+
+@app.post("/api/v1/optimize/estimate")
+def optimize_estimate(body: EstimateRequest):
+    p = get_plant(body.crop)
+    if p is None:
+        raise HTTPException(404, f"unknown crop: {body.crop}")
+    return estimate_yield_water(p, body.dli_mol_m2_day, body.mean_temp_c, body.plants)
 
 @app.get("/api/v1/zones")
 def list_zones():
@@ -104,6 +378,7 @@ def create_zone(body: ZoneCreate):
     twin = DigitalTwin(body.zone_id, TwinConfig(setpoint_temp_c=body.setpoint_temp_c,
                                                 target_ec=body.target_ec))
     ZONES[body.zone_id] = twin
+    _persist_zone(twin)
     audit("zone.create", body.zone_id)
     return {"zone_id": body.zone_id, "state": twin.state.__dict__}
 
@@ -169,6 +444,7 @@ def create_batch(body: BatchCreate):
     batch = Batch(batch_id=bid, crop=body.crop, zone_id=body.zone_id,
                   stage=stage_for_day(0, r["stage_days"]))
     BATCHES[bid] = batch
+    _persist_batch(batch)
     audit("batch.create", f"{bid} {body.crop} in {body.zone_id}")
     return {"batch_id": bid, "crop": body.crop, "zone_id": body.zone_id, "stage": batch.stage}
 
@@ -194,6 +470,7 @@ def advance_batch(batch_id: str, days: int = 1):
         raise HTTPException(404, f"unknown batch: {batch_id}")
     b = BATCHES[batch_id]
     b.advance(days, RECIPES[b.crop]["stage_days"])
+    _persist_batch(b)
     audit("batch.advance", f"{batch_id} -> day {b.day} {b.stage}")
     return {"batch_id": batch_id, "day": b.day, "stage": b.stage}
 
@@ -203,6 +480,11 @@ def create_task(body: TaskCreate):
             "detail": body.detail, "status": "queued",
             "created": datetime.now(timezone.utc).isoformat()}
     TASKS.append(task)
+    if STORE is not None:
+        try:
+            STORE.save_task(task)
+        except Exception:  # noqa: BLE001
+            log.exception("task persist failed")
     audit("task.create", f"{task['id']} {body.kind} {body.zone_id}")
     return task
 

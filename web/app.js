@@ -208,6 +208,246 @@ document.getElementById("batch-form").addEventListener("submit", function (e) {
   renderBatches();
 });
 
+// ---- plant database (v1.1.0) ----
+// Loads web/plants.json (offline) and uses the live API when API_BASE is set.
+let PLANTS = [];
+const ID_WEIGHTS = { leaf_shape: 20, leaf_arrangement: 15, growth_habit: 15,
+  flower_colour: 15, edible_part: 15, plant_height_cm: 10, season: 10 };
+const SYSTEM_LABELS = { excellent: "★★", good: "★", fair: "~", poor: "✗", unsuitable: "—" };
+
+function rangeStr(r) { return r ? r[0] + "–" + r[1] : "—"; }
+
+async function loadPlants() {
+  try {
+    let data = null;
+    if (API_BASE) {
+      const r = await fetch(API_BASE + "/api/v1/plants?limit=500");
+      if (r.ok) data = await r.json();
+      if (data) PLANTS = data.plants;
+    }
+    if (!PLANTS.length) {
+      const r = await fetch("plants.json");
+      if (r.ok) { const j = await r.json(); PLANTS = j.plants || []; }
+    }
+  } catch (e) { /* offline without plants.json: table stays empty */ }
+  const cats = [...new Set(PLANTS.map(function (p) { return p.category; }))].sort();
+  document.getElementById("plant-category").innerHTML =
+    '<option value="">All categories</option>' + cats.map(function (c) {
+      return '<option value="' + c + '">' + c + '</option>';
+    }).join("");
+  document.getElementById("opt-crop").innerHTML = PLANTS.map(function (p) {
+    return '<option value="' + p.slug + '">' + p.common_name + '</option>';
+  }).join("");
+  document.getElementById("opt-crop").value = "tomato";
+  renderPlants();
+}
+
+function renderPlants() {
+  const q = (document.getElementById("plant-search").value || "").toLowerCase();
+  const cat = document.getElementById("plant-category").value;
+  const sys = document.getElementById("plant-system").value;
+  const list = PLANTS.filter(function (p) {
+    if (cat && p.category !== cat) return false;
+    if (sys && ["excellent", "good", "fair"].indexOf(p.systems[sys]) < 0) return false;
+    if (q && (p.common_name + " " + p.scientific_name + " " + p.family + " " + p.category)
+        .toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+  document.getElementById("plant-count").textContent = list.length + " of " + PLANTS.length + " species";
+  const tbody = document.querySelector("#plants-table tbody");
+  tbody.innerHTML = list.slice(0, 100).map(function (p) {
+    const sysTxt = Object.keys(p.systems).map(function (s) {
+      return s + " " + SYSTEM_LABELS[p.systems[s]];
+    }).join(" · ");
+    return '<tr data-slug="' + p.slug + '"><td><a href="#" data-detail="' + p.slug + '">' +
+      p.common_name + '</a></td><td><i>' + p.scientific_name + '</i></td><td>' + p.category +
+      '</td><td>' + sysTxt + '</td><td>' + rangeStr(p.dli_mol_m2_day) +
+      '</td><td>' + rangeStr(p.days_to_harvest) + '</td><td>' + p.confidence + '</td></tr>';
+  }).join("") || '<tr><td colspan="7">No plants match.</td></tr>';
+  tbody.querySelectorAll("[data-detail]").forEach(function (a) {
+    a.addEventListener("click", function (e) { e.preventDefault(); showPlantDetail(a.dataset.detail); });
+  });
+}
+
+function showPlantDetail(slug) {
+  const p = PLANTS.find(function (x) { return x.slug === slug; });
+  if (!p) return;
+  const t = p.traits || {};
+  document.getElementById("plant-detail").innerHTML =
+    '<div class="recipe"><h3>' + p.common_name + ' <i>(' + p.scientific_name + ')</i></h3><dl>' +
+    '<dt>Family / category</dt><dd>' + p.family + ' / ' + p.category + '</dd>' +
+    '<dt>Edible part / habit / cycle</dt><dd>' + p.edible_part + ' / ' + p.growth_habit + ' / ' + p.life_cycle + '</dd>' +
+    '<dt>DLI / photoperiod</dt><dd>' + rangeStr(p.dli_mol_m2_day) + ' mol/m²/d / ' + rangeStr(p.photoperiod_h) + ' h</dd>' +
+    '<dt>Temp day / night</dt><dd>' + rangeStr(p.temp_day_c) + ' / ' + rangeStr(p.temp_night_c) + ' °C</dd>' +
+    '<dt>RH / VPD target</dt><dd>' + rangeStr(p.rh_pct) + '% / ' + p.vpd_kpa_target + ' kPa</dd>' +
+    '<dt>EC / pH</dt><dd>' + rangeStr(p.ec_ds_m) + ' dS/m / ' + rangeStr(p.ph) + '</dd>' +
+    '<dt>Germination / harvest</dt><dd>' + rangeStr(p.days_to_germination) + ' d / ' + rangeStr(p.days_to_harvest) + ' d</dd>' +
+    '<dt>Spacing / yield</dt><dd>' + rangeStr(p.spacing_cm) + ' cm / ' +
+      (p.expected_yield_g_per_plant ? rangeStr(p.expected_yield_g_per_plant) + ' g/plant (estimate)' : '—') + '</dd>' +
+    '<dt>Water use</dt><dd>' + p.water_use + '</dd>' +
+    '<dt>Pests / diseases</dt><dd>' + p.common_pests.join(", ") + ' / ' + p.common_diseases.join(", ") + '</dd>' +
+    '<dt>Companions</dt><dd>' + p.companions.join(", ") + ' — avoid planting after ' + p.avoid_after_family + '</dd>' +
+    '<dt>Traits</dt><dd>leaf ' + (t.leaf_shape || "—") + ', ' + (t.leaf_arrangement || "—") +
+      '; flower ' + (t.flower_colour || "—") + '; height ' + rangeStr(t.height_cm) +
+      ' cm; season ' + (t.season || []).join(", ") + '</dd>' +
+    '<dt>Confidence</dt><dd>' + p.confidence + (p.has_recipe ? ' · has a Verterra recipe' : '') + '</dd>' +
+    '</dl><p class="hint">' + p.notes + '</p></div>';
+  document.getElementById("plant-detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function traitMatch(key, value, plant) {
+  const t = plant.traits || {};
+  if (key === "plant_height_cm") {
+    const h = Number(value), r = t.height_cm || [];
+    if (!r.length) return [false, "height: no reference"];
+    if (h >= r[0] && h <= r[1]) return [true, "height " + h + " cm within " + r[0] + "–" + r[1] + " cm"];
+    return [false, "height " + h + " cm outside " + r[0] + "–" + r[1] + " cm"];
+  }
+  if (key === "season") {
+    const ok = (t.season || []).indexOf(value) >= 0;
+    return [ok, "season " + value + (ok ? " matches" : " does not match")];
+  }
+  if (key === "growth_habit") return [plant.growth_habit === value, "growth_habit " + value];
+  if (key === "edible_part") return [plant.edible_part === value, "edible_part " + value];
+  return [(t[key] || "") === value, key + " " + value];
+}
+
+function identifyLocal(traits) {
+  const keys = Object.keys(traits).filter(function (k) { return traits[k] !== "" && traits[k] != null; });
+  if (!keys.length) return [];
+  const total = keys.reduce(function (s, k) { return s + ID_WEIGHTS[k]; }, 0);
+  return PLANTS.map(function (p) {
+    let earned = 0; const matched = [], mismatched = [];
+    keys.forEach(function (k) {
+      const m = traitMatch(k, traits[k], p);
+      if (m[0]) { earned += ID_WEIGHTS[k]; matched.push(m[1]); } else mismatched.push(m[1]);
+    });
+    return { plant: p, score: Math.round(100 * earned / total * 10) / 10,
+      matched_traits: matched, mismatched_traits: mismatched };
+  }).filter(function (r) { return r.score >= 30; })
+    .sort(function (a, b) { return b.score - a.score || a.plant.common_name.localeCompare(b.plant.common_name); })
+    .slice(0, 5);
+}
+
+function gapLocal(plant, m) {
+  const checks = [
+    ["temp_day_c", m.temp_day_c, plant.temp_day_c, "day temperature", "°C"],
+    ["temp_night_c", m.temp_night_c, plant.temp_night_c, "night temperature", "°C"],
+    ["rh_pct", m.rh_pct, plant.rh_pct, "relative humidity", "%"],
+    ["ec_ds_m", m.ec_ds_m, plant.ec_ds_m, "EC", " dS/m"],
+    ["ph", m.ph, plant.ph, "pH", ""],
+    ["dli_mol_m2_day", m.dli_mol_m2_day, plant.dli_mol_m2_day, "DLI", " mol/m²/d"],
+    ["photoperiod_h", m.photoperiod_h, plant.photoperiod_h, "photoperiod", " h"]];
+  const recs = [];
+  checks.forEach(function (c) {
+    const key = c[0], val = c[1], rng = c[2];
+    if (val == null || !rng) return;
+    if (val < rng[0]) recs.push({ parameter: key, action: "raise " + c[3] + " to " + rng[0] + c[4],
+      change: Math.round((rng[0] - val) * 10) / 10, priority: val < rng[0] - 2 ? "high" : "medium" });
+    else if (val > rng[1]) recs.push({ parameter: key, action: "lower " + c[3] + " to " + rng[1] + c[4],
+      change: Math.round((rng[1] - val) * 10) / 10, priority: val > rng[1] + 2 ? "high" : "medium" });
+  });
+  return recs;
+}
+
+document.getElementById("plant-search").addEventListener("input", renderPlants);
+document.getElementById("plant-category").addEventListener("change", renderPlants);
+document.getElementById("plant-system").addEventListener("change", renderPlants);
+
+document.getElementById("id-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const traits = {
+    leaf_shape: document.getElementById("id-leaf-shape").value,
+    leaf_arrangement: document.getElementById("id-leaf-arr").value,
+    growth_habit: document.getElementById("id-habit").value,
+    flower_colour: document.getElementById("id-flower").value,
+    edible_part: document.getElementById("id-edible").value,
+    plant_height_cm: document.getElementById("id-height").value || null,
+    season: document.getElementById("id-season").value
+  };
+  let candidates = null;
+  if (API_BASE) {
+    try {
+      const r = await fetch(API_BASE + "/api/v1/identify", { method: "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(traits) });
+      if (r.ok) candidates = (await r.json()).candidates;
+    } catch (err) { /* fall through to local */ }
+  }
+  if (!candidates) candidates = identifyLocal(traits);
+  document.getElementById("id-results").innerHTML = candidates.length ? candidates.map(function (c) {
+    return '<div class="recipe"><h3>' + c.plant.common_name + ' — ' + c.score + '%</h3>' +
+      '<p>Matched: ' + (c.matched_traits.join("; ") || "none") + '</p>' +
+      '<p>Mismatched: ' + (c.mismatched_traits.join("; ") || "none") + '</p>' +
+      '<p><a href="#" data-detail="' + c.plant.slug + '">View plant</a></p></div>';
+  }).join("") : "<p>No candidate scored ≥30% — traits do not match any catalog plant. " +
+    "Check the traits and try again; do not guess an ID.</p>";
+  document.querySelectorAll("#id-results [data-detail]").forEach(function (a) {
+    a.addEventListener("click", function (ev) { ev.preventDefault(); showPlantDetail(a.dataset.detail); });
+  });
+});
+
+document.getElementById("opt-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const slug = document.getElementById("opt-crop").value;
+  const plant = PLANTS.find(function (p) { return p.slug === slug; });
+  const body = { crop: slug,
+    temp_day_c: Number(document.getElementById("opt-temp").value),
+    temp_night_c: Number(document.getElementById("opt-night").value),
+    rh_pct: Number(document.getElementById("opt-rh").value),
+    ec_ds_m: Number(document.getElementById("opt-ec").value),
+    ph: Number(document.getElementById("opt-ph").value),
+    dli_mol_m2_day: Number(document.getElementById("opt-dli").value),
+    photoperiod_h: Number(document.getElementById("opt-photo").value) };
+  let recs = null;
+  if (API_BASE) {
+    try {
+      const r = await fetch(API_BASE + "/api/v1/optimize/crop", { method: "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (r.ok) recs = (await r.json()).recommendations;
+    } catch (err) { /* fall through to local */ }
+  }
+  if (!recs && plant) recs = gapLocal(plant, body);
+  document.getElementById("opt-results").innerHTML = recs && recs.length ? "<ul>" + recs.map(function (r) {
+    return "<li><b>[" + r.priority + "]</b> " + r.action + " (change " + r.change + ")</li>";
+  }).join("") + "</ul>" : "<p>All checked parameters are in range for " + (plant ? plant.common_name : slug) + ".</p>";
+});
+
+document.getElementById("zone-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const crops = document.getElementById("zone-crops").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+  let out = null;
+  if (API_BASE) {
+    try {
+      const r = await fetch(API_BASE + "/api/v1/optimize/zone", { method: "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ crops: crops }) });
+      if (r.ok) out = await r.json();
+    } catch (err) { /* fall through */ }
+  }
+  if (!out) {
+    const plants = crops.map(function (s) { return PLANTS.find(function (p) { return p.slug === s; }); }).filter(Boolean);
+    if (plants.length < 2) { document.getElementById("zone-results").innerHTML = "<p>Need at least two known crops.</p>"; return; }
+    const keys = ["temp_day_c", "ec_ds_m", "dli_mol_m2_day", "ph"];
+    let score = 0; const conflicts = []; const setpoints = {};
+    keys.forEach(function (k) {
+      const lo = Math.max.apply(null, plants.map(function (p) { return p[k][0]; }));
+      const hi = Math.min.apply(null, plants.map(function (p) { return p[k][1]; }));
+      const ulo = Math.min.apply(null, plants.map(function (p) { return p[k][0]; }));
+      const uhi = Math.max.apply(null, plants.map(function (p) { return p[k][1]; }));
+      if (lo <= hi) { score += (hi - lo) / (uhi - ulo); setpoints[k] = Math.round((lo + hi) / 2 * 10) / 10; }
+      else conflicts.push(k + " ranges do not overlap");
+    });
+    out = { compatibility_score: Math.round(100 * score / keys.length * 10) / 10,
+      setpoints: setpoints, conflicts: conflicts, verdict: "local estimate" };
+  }
+  document.getElementById("zone-results").innerHTML =
+    "<p><b>Compatibility: " + out.compatibility_score + "/100</b> — " + (out.verdict || "") + "</p>" +
+    "<p>Compromise setpoints: " + JSON.stringify(out.setpoints) + "</p>" +
+    (out.conflicts && out.conflicts.length ? "<p>Conflicts: " + out.conflicts.map(function (c) {
+      return typeof c === "string" ? c : c.message; }).join("; ") + "</p>" : "<p>No conflicts.</p>");
+});
+
+loadPlants();
+
 renderVariant();
 renderRecipes("");
 renderBatches();

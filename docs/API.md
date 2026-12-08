@@ -1,16 +1,50 @@
 # API reference
 
-Base URL: `http://<host>:8000`. All responses JSON. Version: v1.0.0.
+Base URL: `http://<host>:8000`. All responses JSON. Version: v1.1.0.
 
 ## Health
 
-- `GET /health` → `{status, version, variant, mode, zones, batches}`
-  `mode` is `simulation` unless a gateway is attached.
+- `GET /health` → `{status, version, variant, mode, zones, batches, db, db_path, plants}`
+  `mode` is `simulation` unless a gateway is attached. `db` is `sqlite`
+  or `in-memory-fallback`.
 
 ## Recipes
 
+Recipes are served from the DB plant catalog (seeded from the 12 recipe
+JSONs); range midpoints reproduce the v1.0.0 single values.
+
 - `GET /api/v1/recipes` — list all 12 crop recipes.
 - `GET /api/v1/recipes/{slug}` — one recipe (404 if unknown).
+
+## Plant database (v1.1.0)
+
+- `GET /api/v1/plants?category=&family=&system=&search=&limit=100&offset=0`
+  — paginated catalog (limit 1–500). `system` matches suitability
+  excellent/good/fair (e.g. `system=nft`).
+- `GET /api/v1/plants/{slug}` — one plant (404 if unknown).
+- `GET /api/v1/plants/search?q=` — fuzzy name search (difflib; empty
+  result for nonsense queries, never a hallucinated match).
+- `POST /api/v1/plants/import` — one plant JSON; Pydantic-validated.
+  201 on insert, 409 on duplicate slug, 422 on invalid data, 503 if the
+  DB is unavailable.
+- `GET /api/v1/db/stats` — `{db, db_path, catalog_version, counts}`.
+
+## Identification & optimisation (v1.1.0)
+
+- `POST /api/v1/identify` `{leaf_shape?, leaf_arrangement?, growth_habit?,
+  flower_colour?, edible_part?, plant_height_cm?, season?}` — ranked
+  candidates with scores and matched/mismatched traits. No image ID.
+- `POST /api/v1/optimize/crop` `{crop, temp_day_c?, temp_night_c?, rh_pct?,
+  ec_ds_m?, ph?, dli_mol_m2_day?, photoperiod_h?}` — ranked gap
+  recommendations (404 on unknown crop).
+- `POST /api/v1/optimize/zone` `{crops: [slug, slug, ...], previous_family?}`
+  — compromise setpoints, compatibility score 0–100, conflicts, rotation.
+- `POST /api/v1/optimize/rotation` `{previous_family?, limit?}` — next-crop
+  suggestions (different family first; same-family flagged).
+- `POST /api/v1/optimize/estimate` `{crop, dli_mol_m2_day, mean_temp_c,
+  plants?}` — transparent yield/water MODEL ESTIMATE.
+
+Full method and math: `docs/PLANT_DATABASE.md`.
 
 ## Zones
 
